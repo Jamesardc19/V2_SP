@@ -43,7 +43,7 @@ The proposed development of DiaScope AI is organized into five phases over a 26-
 1. Dataset acquisition and preprocessing & ENNS integration, target construction, feature engineering, imputation, scaling, SMOTE, and partitioning & Preprocessed datasets and saved preprocessing objects & Completed in V2 & 1-4 weeks \\
 2. Model development and optimization & Training and tuning of ten classification approaches & Trained models and performance results & Completed in V2 & 5-14 weeks \\
 3. XAI, calibration, and CE integration & SHAP, LIME, probability calibration, and CE analyses & Explanation outputs and calibration comparison & Completed in V2 & 15-17 weeks \\
-4. Web application design and implementation & Interface design, framework selection, and integration of saved artifacts & Working prototype of the application & Not yet started & 18-23 weeks \\
+4. Web application design and implementation & Interface design, framework selection, and integration of saved artifacts & Working prototype of the application & In progress & 18-23 weeks \\
 5. Integration testing, evaluation, and documentation & Testing of input handling and outputs, and thesis writing & Tested prototype and final manuscript & In progress (documentation) & 24-26 weeks \\
 \hline
 \end{tabular}
@@ -58,45 +58,102 @@ The proposed development of DiaScope AI is organized into five phases over a 26-
 
 \subsection{User Interface Design}
 
-The interface designs below represent how users are expected to interact with the proposed system. They are proposed layouts and are not screenshots of an implemented application.
+The interface designs below show the implemented DiaScope AI web application screens and illustrate how users interact with the diabetes risk assessment system.
 
 \subsubsection{Landing Page}
 
-The proposed landing page will present the application title and a brief description of the diabetes risk assessment system. It will state that the application is an exploratory decision-support tool and that its results do not replace professional medical evaluation. A single main control will allow the user to begin an assessment.
+The landing page presents the DiaScope AI title, a brief overview of the diabetes risk assessment tool, and navigation links to the explanatory sections (\textit{What is this?}, \textit{Diabetes in the Philippines}, \textit{Calibration}, and \textit{Mondrian CE}). It states that the application is a free, open, stateless research tool that stores no entered user data and does not replace professional medical evaluation. A primary \textit{Take Assessment} button directs the user to the assessment interface, as shown in Figure~\ref{fig:ui_home}.
 
-% PROPOSAL FIGURE PLACEHOLDER: Create Diagrams/landing_page_mockup.pdf before uncommenting.
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.9\textwidth]{Diagrams/landing_page_mockup.pdf}
-%     \caption{Proposed landing page of the diabetes risk assessment application. Authors' illustration.}
-%     \label{fig:landing_page_mockup}
-% \end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Home_1.png"}
+    \caption{Implemented DiaScope AI landing page. Authors' screenshot.}
+    \label{fig:ui_home}
+\end{figure}
 
 \subsubsection{Health Information Input Interface}
 
-The proposed input form will follow the 22-predictor schema in Table~\ref{tab:final_features}. Fields will be grouped into demographic information, anthropometric measurements, clinical and biochemical measurements, and lifestyle and behavioral information. Each quantitative field will show its unit, required fields will be marked, and values will be validated before submission. The form will also offer a CSV upload option. Derived predictors such as \texttt{ldl\_hdl\_ratio} will be computed by the system and not entered by the user. Whether generated variables such as \texttt{smoke\_status} and \texttt{anthro\_group} can be derived from other inputs remains to be determined. Fasting blood sugar will not be requested because it defines the target label, and dietary fields will not be included because dietary predictors were excluded from the final V2 model.
+The input interface follows the 26-predictor schema in Table~\ref{tab:final_features}. Fields are organized into five sections: demographic information, anthropometric information, clinical measurements, biochemical measurements, and behavioral and lifestyle information, as shown in Figures~\ref{fig:ui_forms_1} and~\ref{fig:ui_forms_2}. Each quantitative field displays its unit, tooltips assist users in selecting appropriate responses, ENNS skip-logic dependencies are handled dynamically, and optional laboratory fields (\texttt{uic} and \texttt{vita}) note that blank entries are imputed using the saved KNN imputer. The interface also provides a CSV upload tab alongside manual entry. Derived predictors (\texttt{bmi}, \texttt{ldl\_hdl\_ratio}, \texttt{smoke\_status}, and \texttt{anthro\_group}) are computed automatically by the system rather than entered directly. Fasting blood sugar is not requested because it defines the target label, and dietary fields are excluded because dietary predictors were excluded from the final model.
 
-% PROPOSAL FIGURE PLACEHOLDER: Create Diagrams/health_input_mockup.pdf before uncommenting.
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.9\textwidth]{Diagrams/health_input_mockup.pdf}
-%     \caption{Proposed health information input interface for diabetes risk assessment. Authors' illustration.}
-%     \label{fig:health_input_mockup}
-% \end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Forms_1.png"}
+    \caption{Health information input form showing demographic, anthropometric, and clinical fields. Authors' screenshot.}
+    \label{fig:ui_forms_1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Forms_2.png"}
+    \caption{Health information input form showing biochemical and behavioral/lifestyle fields. Authors' screenshot.}
+    \label{fig:ui_forms_2}
+\end{figure}
 
 \subsubsection{Risk Assessment and Explanation Dashboard}
 
-The proposed dashboard will contain four information areas. The risk assessment summary will show the predicted elevated-FBS risk classification, the calibrated probability, and a brief interpretation. Chapter~1 describes Low, Moderate, and High risk levels, and the probability cut-offs for these levels were not defined in the V2 experiments and will be specified during application design. The SHAP and LIME area will show the factors influencing the prediction as a local explanation. The Calibrated Explanations area will show the CE factual explanation, the Venn-Abers probability uncertainty interval, and the uncertainty of the feature weights.
+The results dashboard presents the diabetes risk assessment and its accompanying explanations across five views. The summary panel (Figure~\ref{fig:ui_results_summary}) displays the calibrated probability, the binary classification at the 0.5 threshold, a non-clinical research display band, and a step-by-step breakdown of how inputs were prepared, scored by the Stacking Ensemble, and calibrated via Temperature Scaling. The SHAP and LIME panels (Figures~\ref{fig:ui_results_shap} and~\ref{fig:ui_results_lime}) provide local feature-contribution explanations with toggles between interactive charts and downloadable research figures.
 
-The counterfactual area will show alternative feature conditions together with their estimated effect on the calibrated probability. These scenarios will be labeled as hypothetical changes in model predictions and not as guaranteed clinical interventions. Mondrian CE is a group-level evaluation and will not be shown as an individual fairness score. Only information that is understandable to the intended user will be displayed, and not every research visualization will be included.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_1.png"}
+    \caption{Assessment result summary and step-by-step calculation breakdown. Authors' screenshot.}
+    \label{fig:ui_results_summary}
+\end{figure}
 
-% PROPOSAL FIGURE PLACEHOLDER: Create Diagrams/results_dashboard_mockup.pdf before uncommenting.
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.95\textwidth]{Diagrams/results_dashboard_mockup.pdf}
-%     \caption{Proposed risk assessment and explanation dashboard. Authors' illustration.}
-%     \label{fig:results_dashboard_mockup}
-% \end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_2.png"}
+    \caption{Local SHAP explanation panel showing feature contributions relative to the average training record. Authors' screenshot.}
+    \label{fig:ui_results_shap}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_3.png"}
+    \caption{Local LIME explanation panel showing local surrogate conditions and fit quality. Authors' screenshot.}
+    \label{fig:ui_results_lime}
+\end{figure}
+
+The Calibrated Explanations (CE) panel (Figure~\ref{fig:ui_results_ce}) displays the Venn-Abers probability and uncertainty interval alongside per-feature weight intervals and a plain-language summary. The counterfactual panel (Figure~\ref{fig:ui_results_cce}) presents single-feature what-if scenarios with classification-change and ensured badges, labeled as hypothetical model behavior rather than medical advice. Finally, the probability calibration and technical details section (Figure~\ref{fig:ui_results_calib}) displays the reliability diagram, calibration metrics for the Stacking Ensemble, and exact artifact provenance.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_4.png"}
+    \caption{Calibrated Explanations (CE) uncertainty panel showing the Venn-Abers prediction interval and feature-weight ranges. Authors' screenshot.}
+    \label{fig:ui_results_ce}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_5.png"}
+    \caption{Counterfactual what-if scenarios (CCE) with classification-change and ensured indicators. Authors' screenshot.}
+    \label{fig:ui_results_cce}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_6.png"}
+    \caption{Probability calibration reliability diagram and technical provenance panel on the results page. Authors' screenshot.}
+    \label{fig:ui_results_calib}
+\end{figure}
+
+\subsubsection{Calibration and Mondrian CE Reference Pages}
+
+Two additional pages expose saved experimental evaluations from the pipeline. The Calibration page (Figure~\ref{fig:ui_calibration_page}) compares Platt Scaling, Isotonic Regression, and Temperature Scaling across all ten models using Log-Loss, Brier Score, ECE, and ROC-AUC. The Mondrian CE page (Figure~\ref{fig:ui_mondrian_page}) presents the saved sex-stratified Venn-Abers uncertainty comparison across nine compatible models strictly as a group-level evaluation rather than an individual fairness score.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Calibration_1.png"}
+    \caption{Probability calibration reference page comparing calibration methods across all ten models. Authors' screenshot.}
+    \label{fig:ui_calibration_page}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Mondrian_1.png"}
+    \caption{Mondrian CE reference page displaying sex-stratified Venn-Abers interval widths. Authors' screenshot.}
+    \label{fig:ui_mondrian_page}
+\end{figure}
 
 \addcontentsline{toc}{section}{References}
 \bibliographystyle{ieeetr}

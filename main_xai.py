@@ -50,7 +50,7 @@ class Config:
 
     # LIME targets: tree models to explain locally (stacking skipped — too large)
     lime_tree_models     = ['xgboost', 'lightgbm', 'catboost']
-    skip_lime_stacking   = True   # set False to run LIME on 883 MB stacking model
+    skip_lime_stacking   = False   # set False to run LIME on 883 MB stacking model
 
     random_state = 42
 

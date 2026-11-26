@@ -46,7 +46,7 @@ The study aims to facilitate early detection and prediction of diabetes risk amo
 
     \item Allows the system to:
     \begin{enumerate}
-        \item Perform comprehensive data pre-processing on the DOST-FNRI 2018--2021 ENNS dataset, including missing value imputation, target variable encoding, feature scaling (StandardScaler), correlation-based feature elimination, and class imbalance handling (SMOTE).
+        \item Perform comprehensive data pre-processing on the DOST-FNRI 2018--2021 ENNS dataset, including ENNS skip-logic recoding, explicit missing-category encoding (\texttt{-1}) for categorical variables, KNN missing-value imputation for continuous variables, target variable encoding, feature scaling (StandardScaler), correlation-based feature elimination, and class imbalance handling (SMOTE).
         \item Apply hyperparameter tuning via RandomizedSearchCV (optimizing for F2-score) to the following models: k-Nearest Neighbors, AdaBoost, XGBoost, Random Forest, LightGBM, and CatBoost, and Bayesian Optimization via Optuna for TabNet.
         \item Evaluate and compare the performance of all trained models using Precision, Recall, F2-score, AUPRC, and ROC-AUC, where F2-score serves as the primary metric.
         \item Implement and compare the following machine learning models:
@@ -55,10 +55,10 @@ The study aims to facilitate early detection and prediction of diabetes risk amo
             \item Deep Learning: Bayesian-Optimized TabNet (BO-TabNet)
             \item Ensemble Methods: Soft Voting Ensemble, Stacking Ensemble (with Logistic Regression meta-learner)
         \end{enumerate}
-        \item Apply Platt Scaling, Isotonic Regression, and Temperature Scaling to calibrate the predicted probabilities of trained models using a held-out validation set, and evaluate calibration quality using Brier Score and Expected Calibration Error (ECE).
+        \item Apply Platt Scaling, Isotonic Regression, and Temperature Scaling to calibrate the predicted probabilities of trained models using a held-out validation set, selecting the calibration method via validation cross-validated Log-Loss and evaluating calibration quality using Log-Loss, Brier Score, and Expected Calibration Error (ECE).
         \item Apply SHAP and LIME to the best-performing calibrated model to generate global feature importance rankings and local per-instance explanations.
         \item Apply Calibrated Explanations (CE) with Venn-Abers calibration to the trained models to generate per-instance factual explanations with uncertainty bounds, counterfactual explanations (CCE) that identify feature changes that would alter the predicted outcome, and an aggregated global CE feature importance summary.
-        \item Conduct a Mondrian CE sex-stratified analysis to evaluate whether prediction uncertainty differs meaningfully between male and female patient groups.
+        \item Conduct a Mondrian CE analysis using sex-stratified Venn-Abers calibration (fitting separate calibrators per sex group) to evaluate whether prediction uncertainty differs meaningfully between male and female patient groups.
     \end{enumerate}
 
     \item Allows the user to:
@@ -97,13 +97,13 @@ This study aims to provide a \textbf{reliable and calibrated explainable AI (XAI
 The following are the limitations of this study:
 
 \begin{enumerate}
-    \item This study will only utilize local datasets of \textbf{Department of Science and Technology - Food and Nutrition Research Institute (DOST-FNRI)} to develop and validate a model for predicting the risk of diabetes.
+    \item This study utilizes only local datasets of \textbf{Department of Science and Technology - Food and Nutrition Research Institute (DOST-FNRI)} to develop and validate a model for predicting the risk of diabetes.
     
     \item The study focuses on developing and validating a \textit{Calibrated Explainable AI (XAI)} model using machine learning techniques such as tree-based algorithms and deep learning approaches. Calibration methods applied include Platt Scaling, Isotonic Regression, and Temperature Scaling for post-hoc probability calibration, as well as Calibrated Explanations (CE) with Venn-Abers calibration for uncertainty-aware, per-instance explanations.
     
     \item Limitations in the quality and quantity of available Philippine health datasets may impact the model's performance, \textit{especially when trying to represent diverse regions or populations}.
     
-    \item While XAI techniques such as SHAP, LIME, and CE will be used to enhance the \textit{interpretability} of the model, some aspects of the model's behavior may still be difficult to explain comprehensively. This could influence how users, including healthcare professionals and researchers, interpret model predictions.
+    \item While XAI techniques such as SHAP, LIME, and CE are used to enhance the \textit{interpretability} of the model, some aspects of the model's behavior may still be difficult to explain comprehensively. This could influence how users, including healthcare professionals and researchers, interpret model predictions.
     
     \item The \textit{calibrated XAI} model developed in this study is intended as a \textit{decision support tool} to assist healthcare professionals with diabetes risk prediction. It is not intended to replace or override professional medical judgment or clinical decisions.
     

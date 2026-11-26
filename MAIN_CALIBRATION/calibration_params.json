@@ -1,0 +1,71 @@
+{
+  "formula": "p_cal = 1 / (1 + exp(-logit(p_raw) / T)), with p_raw clipped to [1e-7, 1 - 1e-7]. Isotonic calibrators are plain scikit-learn CalibratedClassifierCV objects stored in the calibrated_file and load without any custom class.",
+  "models": {
+    "botabnet": {
+      "method": "temperature",
+      "temperature": 1.006389689988624,
+      "calibrated_file": "botabnet_calib.joblib",
+      "base_model_file": "botabnet.zip",
+      "max_abs_diff_vs_saved_calibrator_200_test_rows": 0.0
+    },
+    "knn": {
+      "method": "isotonic",
+      "temperature": null,
+      "calibrated_file": "knn_calib.joblib",
+      "base_model_file": "knn.joblib"
+    },
+    "xgboost": {
+      "method": "temperature",
+      "temperature": 0.7166966222380662,
+      "calibrated_file": "xgboost_calib.joblib",
+      "base_model_file": "xgboost.joblib",
+      "max_abs_diff_vs_saved_calibrator_200_test_rows": 0.0
+    },
+    "random_forest": {
+      "method": "temperature",
+      "temperature": 0.648237254818766,
+      "calibrated_file": "random_forest_calib.joblib",
+      "base_model_file": "random_forest.joblib",
+      "max_abs_diff_vs_saved_calibrator_200_test_rows": 3.3306690738754696e-16
+    },
+    "lightgbm": {
+      "method": "isotonic",
+      "temperature": null,
+      "calibrated_file": "lightgbm_calib.joblib",
+      "base_model_file": "lightgbm.joblib"
+    },
+    "catboost": {
+      "method": "isotonic",
+      "temperature": null,
+      "calibrated_file": "catboost_calib.joblib",
+      "base_model_file": "catboost.joblib"
+    },
+    "adaboost": {
+      "method": "isotonic",
+      "temperature": null,
+      "calibrated_file": "adaboost_calib.joblib",
+      "base_model_file": "adaboost.joblib"
+    },
+    "naive_bayes": {
+      "method": "temperature",
+      "temperature": 4.348467457613788,
+      "calibrated_file": "naive_bayes_calib.joblib",
+      "base_model_file": "naive_bayes.joblib",
+      "max_abs_diff_vs_saved_calibrator_200_test_rows": 0.0
+    },
+    "stacking": {
+      "method": "temperature",
+      "temperature": 0.9658445943406008,
+      "calibrated_file": "stacking_calib.joblib",
+      "base_model_file": "stacking.joblib",
+      "max_abs_diff_vs_saved_calibrator_200_test_rows": 4.996003610813204e-16
+    },
+    "voting": {
+      "method": "temperature",
+      "temperature": 0.6603630279027394,
+      "calibrated_file": "voting_calib.joblib",
+      "base_model_file": "voting.joblib",
+      "max_abs_diff_vs_saved_calibrator_200_test_rows": 3.3306690738754696e-16
+    }
+  }
+}

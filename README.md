@@ -23,8 +23,8 @@ This study develops, evaluates, and explains machine learning models for diabete
 | Probability calibration | `main_calibration.py` | Platt / Isotonic / Temperature comparison |
 | Health equity | `main_ce.py` (Mondrian CE) | Sex-stratified Venn-Abers uncertainty comparison |
 
-**Best model by F2-score**: kNN (Tuned) — F2=0.827, Recall=87.2%  
-**Best model by discrimination**: Stacking Ensemble — ROC-AUC=0.857, AUPRC=0.870
+**Best model by F2-score**: kNN (Tuned) — F2=0.830, Recall=87.9%  
+**Best model by discrimination**: Stacking Ensemble — ROC-AUC=0.847, AUPRC=0.852
 
 ---
 
@@ -114,18 +114,18 @@ python main_preprocessing.py
 3. Recodes special survey missing codes to `NaN`
 4. Creates binary target: `diabetes = 1` if FBS ≥ 100 mg/dL
 5. Applies **selective feature engineering**:
-   - `bmi` from weight ÷ (height/100)² — drops weight and height
-   - `tri_hdl_ratio`, `ldl_hdl_ratio`, `bmi_tri_interact` — kept alongside raw lipid features
-6. KNN imputation (k optimized) for continuous; mode imputation for categorical
-7. IQR-based outlier capping on continuous features
-8. StandardScaler fitted on training data only
-9. Explicit drop of `chol` before correlation filter (retains `ldl`)
-10. Correlation-based feature dropping (threshold = 0.80)
-11. SMOTE applied to full dataset before 70/15/15 re-split
+   - `bmi` from weight ÷ (height/100)² — retained alongside `weight` and `height`
+   - `tri_hdl_ratio`, `ldl_hdl_ratio`, `bmi_tri_interact` computed (`ldl_hdl_ratio` retained; `tri_hdl_ratio` and `bmi_tri_interact` dropped as redundant)
+6. ENNS skip-logic recoding (`alcohol`/`con_alcohol`/`drnk_30days`, `ever_smk` code `6` for current smokers); drops `drnk_30d_num` and `alcohol_status`
+7. KNN imputation (`k = 11`) on 16 continuous features; explicit `-1` missing category for remaining categorical blanks
+8. IQR-based outlier capping (1.5 × IQR) on continuous features
+9. StandardScaler on continuous features
+10. Correlation-based feature filtering (threshold = 0.80 with 12 protected user-enterable features; retains `chol` and `ldl`)
+11. SMOTE (strategy = 1.0) applied to full dataset before 70/15/15 stratified split (70,585 train / 15,125 val / 15,126 test)
 
 **Outputs** → `MAIN_PREPROCESS_OUTPUT/`:
 - `X_train.npy`, `X_val.npy`, `X_test.npy`, `y_train.npy`, `y_val.npy`, `y_test.npy`
-- `feature_list.csv` — 22 final features
+- `feature_list.csv` — 26 final features
 - `preprocessing_info.pkl` — scaler, imputer, feature metadata
 - `EDA/` — demographic and descriptive plots
 
@@ -183,7 +183,7 @@ Applies three calibration methods per model:
 - **Isotonic Regression**
 - **Temperature Scaling**
 
-Evaluates using Brier score and log-loss. Saves calibrated models and comparison CSV.
+Evaluates using Log-Loss, Brier score, and ECE. Calibration method per model is selected via 5-fold cross-validated Log-Loss on the validation set. Saves calibrated models and comparison CSV.
 
 **Outputs** → `MAIN_CALIBRATION/`
 
@@ -234,45 +234,46 @@ For each of the 10 models, produces:
 
 | Model | F2 | Recall | Precision | ROC-AUC | AUPRC | Accuracy |
 |-------|----|--------|-----------|---------|-------|----------|
-| **kNN (Tuned)** | **0.827** | **87.2%** | 68.7% | 0.817 | 0.759 | 73.7% |
-| AdaBoost (Tuned) | 0.796 | 86.6% | 60.3% | 0.728 | 0.684 | 64.8% |
-| Random Forest (Tuned) | 0.783 | 79.7% | 73.3% | 0.839 | 0.838 | 75.4% |
-| **Stacking Ensemble** | 0.768 | 76.8% | **77.1%** | **0.857** | **0.870** | **77.0%** |
-| Voting Ensemble | 0.768 | 77.8% | 73.1% | 0.831 | 0.837 | 74.6% |
-| BO-TabNet | 0.749 | 77.4% | 66.6% | 0.757 | 0.727 | 69.3% |
-| LightGBM (Tuned) | 0.748 | 75.1% | 73.4% | 0.828 | 0.843 | 74.0% |
-| CatBoost (Tuned) | 0.747 | 74.4% | 75.7% | 0.841 | 0.858 | 75.3% |
-| XGBoost (Tuned) | 0.745 | 75.4% | 71.1% | 0.809 | 0.814 | 72.4% |
-| Naive Bayes | 0.742 | 77.6% | 63.3% | 0.722 | 0.692 | 66.3% |
+| **kNN (Tuned)** | **0.830** | **87.9%** | 68.0% | 0.817 | 0.761 | 73.3% |
+| AdaBoost (Tuned) | 0.795 | 86.2% | 60.6% | 0.728 | 0.685 | 65.1% |
+| Random Forest (Tuned) | 0.788 | 80.4% | 73.1% | 0.843 | 0.843 | 75.4% |
+| **Stacking Ensemble** | 0.775 | 78.2% | **74.7%** | **0.847** | **0.852** | **75.8%** |
+| Voting Ensemble | 0.770 | 78.2% | 72.6% | 0.831 | 0.837 | 74.4% |
+| LightGBM (Tuned) | 0.752 | 76.0% | 72.2% | 0.819 | 0.832 | 73.4% |
+| XGBoost (Tuned) | 0.748 | 75.6% | 72.0% | 0.814 | 0.823 | 73.1% |
+| CatBoost (Tuned) | 0.748 | 75.8% | 70.8% | 0.809 | 0.823 | 72.3% |
+| BO-TabNet | 0.733 | 75.4% | 65.9% | 0.746 | 0.720 | 68.2% |
+| Naive Bayes | 0.666 | 66.8% | 65.9% | 0.718 | 0.696 | 66.1% |
 
-### Calibration Results (Best Method per Model)
+### Calibration Results (Selected Method per Model via Validation CV Log-Loss)
 
-| Model | ROC-AUC | Best Log-Loss | Method | Brier Score |
-|-------|---------|---------------|--------|-------------|
-| **Stacking** | **0.857** | **0.470** | Isotonic | **0.154** |
-| CatBoost | 0.841 | 0.482 | Isotonic | 0.162 |
-| Random Forest | 0.839 | 0.498 | Sigmoid | 0.164 |
-| LightGBM | 0.828 | 0.501 | Isotonic | 0.169 |
-| Voting | 0.831 | 0.504 | Isotonic | 0.168 |
-| XGBoost | 0.809 | 0.529 | Isotonic | 0.179 |
-| BO-TabNet | 0.757 | 0.585 | Sigmoid | 0.200 |
-| AdaBoost | 0.728 | 0.607 | Isotonic | 0.209 |
-| Naive Bayes | 0.722 | 0.616 | Sigmoid | 0.213 |
+| Model | ROC-AUC | Raw Log-Loss | Selected Log-Loss | Selected Method | Brier Score | ECE |
+|-------|---------|--------------|-------------------|-----------------|-------------|-----|
+| **Stacking** | **0.847** | **0.4879** | 0.4875 | Temperature (T=0.966) | 0.1607 | 0.028 |
+| kNN | 0.817 | 3.6780 | **0.4848** | Isotonic | **0.1553** | **0.007** |
+| Random Forest | 0.843 | 0.5128 | 0.4930 | Temperature (T=0.648) | 0.1629 | 0.028 |
+| Voting | 0.831 | 0.5226 | 0.5057 | Temperature (T=0.660) | 0.1685 | 0.027 |
+| LightGBM | 0.819 | 0.5290 | 0.5189 | Isotonic | 0.1734 | 0.011 |
+| CatBoost | 0.809 | 0.5376 | 0.5244 | Isotonic | 0.1775 | 0.011 |
+| XGBoost | 0.814 | 0.5350 | 0.5246 | Temperature (T=0.717) | 0.1764 | 0.024 |
+| BO-TabNet | 0.746 | 0.5942 | 0.5942 | Temperature (T=1.006) | 0.2041 | 0.013 |
+| AdaBoost | 0.728 | 0.6908 | 0.6073 | Isotonic | 0.2096 | 0.010 |
+| Naive Bayes | 0.718 | 0.9507 | 0.6181 | Temperature (T=4.348) | 0.2143 | 0.013 |
 
 ### Top SHAP Features (Mean Across Models)
 
 | Rank | Feature | Mean SHAP | Clinical Meaning |
 |------|---------|-----------|-----------------|
-| 1 | `age` | 0.330 | Age — strongest metabolic risk factor |
-| 2 | `waist` | 0.214 | Waist circumference — central obesity |
-| 3 | `Ave_SBP` | 0.160 | Systolic BP — hypertension indicator |
-| 4 | `pa_met` | 0.087 | Physical activity — metabolic equivalent |
-| 5 | `tri` | 0.078 | Triglycerides — lipid metabolism |
-| 6 | `drnk_30d_num` | 0.067 | Alcohol frequency |
-| 7 | `hemoglobin` | 0.055 | Hematologic marker |
-| 8 | `Ave_DBP` | 0.040 | Diastolic BP |
-| 9 | `sex` | 0.034 | Biological sex |
-| 10 | `ldl_hdl_ratio` | 0.021 | Engineered lipid ratio |
+| 1 | `age` | 0.310 | Age — strongest metabolic risk factor |
+| 2 | `waist` | 0.171 | Waist circumference — central obesity |
+| 3 | `Ave_SBP` | 0.145 | Systolic BP — hypertension indicator |
+| 4 | `pa_met` | 0.089 | Physical activity — metabolic equivalent |
+| 5 | `tri` | 0.063 | Triglycerides — lipid metabolism |
+| 6 | `hemoglobin` | 0.037 | Hematologic marker |
+| 7 | `binge_drink` | 0.027 | Binge drinking indicator |
+| 8 | `bmi` | 0.026 | Body Mass Index — overall adiposity |
+| 9 | `weight` | 0.025 | Body weight |
+| 10 | `alcohol` | 0.024 | Lifetime alcohol consumption |
 
 ---
 
@@ -280,20 +281,21 @@ For each of the 10 models, produces:
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| SMOTE timing | Before re-split (on full data) | Avoids leakage while ensuring balanced classes in all splits |
-| Feature engineering | Selective (ldl_hdl_ratio retained) | bmi, tri_hdl_ratio, bmi_tri_interact removed by correlation filter (r > 0.80) |
-| chol vs ldl | chol dropped pre-correlation | Retains the more specific `ldl` marker |
-| Population filter | None — all age groups included | Broader coverage aligns with national screening scope |
+| SMOTE timing | Before 70/15/15 split (on full data) | Balances classes across splits (note: val/test include synthetic samples) |
+| Feature engineering | Selective (`bmi`, `ldl_hdl_ratio` retained) | `tri_hdl_ratio` and `bmi_tri_interact` removed; user-enterable raw inputs kept |
+| `chol` and `ldl` | Both retained (12 protected features) | Distinct user-enterable laboratory measures preserved through correlation filter |
+| Missingness & skip logic | Skip-logic recoding + `-1` category; `drnk_30d_num` dropped | Avoids mode distortion on conditional items and drops invalid 999999 codes |
+| Population filter | None — all adult ENNS records included | Broader coverage aligns with national screening scope |
 | Primary metric | F2-score (β=2) | Recall weighted 2× — missing a diabetic case is costlier than a false positive |
-| Recommended deployment model | Stacking Ensemble + Isotonic calibration | Highest discrimination (AUC=0.857) with reliable probability estimates |
+| Recommended deployment model | Stacking Ensemble + Temperature Scaling (T=0.966) | Highest discrimination (AUC=0.847) with validation-selected calibration |
 
 ---
 
 ## Reproducibility
 
 - Fixed random seed: `42` across all scripts
-- Train / Val / Test split: **70 / 15 / 15**
-- All preprocessing fitted on training data only (no leakage)
+- Train / Val / Test split: **70 / 15 / 15** (70,585 / 15,125 / 15,126 after SMOTE)
+- Preprocessing transformers fitted cleanly after target creation (missing-FBS rows dropped first); calibration methods selected via 5-fold validation CV log-loss
 - Hyperparameters logged in `MAIN_MODEL_RESULTS/model_results.csv`
 
 ---

@@ -5,20 +5,20 @@
 
 ## Executive Summary
 
-This study developed and evaluated machine learning models for early diabetes risk detection using the 2018–2021 Philippine Expanded National Nutrition Survey (ENNS) data. The final pipeline integrates five datasets, applies selective clinical feature engineering, and evaluates 10 models under a rigorous no-leakage methodology.
+This study developed and evaluated machine learning models for early diabetes risk detection using the 2018–2021 Philippine Expanded National Nutrition Survey (ENNS) data. The final pipeline (2026-11-19 rerun) integrates five survey components, applies selective clinical feature engineering with ENNS skip-logic recoding, and evaluates 10 models across 26 final predictors.
 
 **Two complementary best models emerged:**
-- **kNN (Tuned)** — highest F2-score (0.827), best for recall-maximized screening
-- **Stacking Ensemble** — highest ROC-AUC (0.857) and AUPRC (0.870), best overall discrimination and recommended for deployment
+- **kNN (Tuned)** — highest F2-score (0.830) and Recall (87.9%), best for recall-maximized screening
+- **Stacking Ensemble** — highest ROC-AUC (0.847) and AUPRC (0.852), best overall discrimination and deployed in DiaScope AI
 
 **Key Achievements:**
-- ✅ Integrated 5 ENNS datasets (anthropometric, biochemical, clinical, socioeconomic; dietary excluded)
-- ✅ Applied selective feature engineering retaining `ldl_hdl_ratio` as a clinically validated engineered feature
+- ✅ Integrated 5 ENNS datasets (anthropometric, biochemical, clinical, socioeconomic; dietary excluded) into 26 final predictors
+- ✅ Applied selective feature engineering retaining `bmi` and `ldl_hdl_ratio`, plus ENNS skip-logic recoding and explicit `-1` missing-category encoding
 - ✅ Tested 10 modeling approaches (traditional ML, deep learning, ensembles)
-- ✅ Achieved 87.2% recall (kNN) and 77.0% accuracy (Stacking) for diabetes risk detection
+- ✅ Achieved 87.9% recall (kNN) and 75.8% accuracy (Stacking) for elevated FBS detection
 - ✅ Implemented SHAP + LIME explainability across all models
-- ✅ Calibrated probabilities — Stacking achieves log-loss of 0.470 (isotonic)
-- ✅ **Hybrid Step 5**: Calibrated Explanations (CE) with Venn-Abers on 9 models — factual CE, CCE, global uncertainty widths, and Mondrian sex-equity analysis
+- ✅ Calibrated all 10 models — method selected via 5-fold validation CV log-loss (Stacking selects Temperature Scaling $T = 0.966$, log-loss 0.4875; kNN repaired from raw log-loss 3.6780 to 0.4848 via Isotonic Regression)
+- ✅ **Hybrid Step 5**: Calibrated Explanations (CE) with Venn-Abers on 9 models — factual CE, CCE, global uncertainty widths, and Mondrian sex-stratified Venn-Abers analysis
 
 ---
 
@@ -28,9 +28,9 @@ This study developed and evaluated machine learning models for early diabetes ri
 
 | Dataset | Features | Key Variables |
 |---------|----------|---------------|
-| Anthropometric | Body measurements | waist, hip (weight/height → BMI) |
-| Biochemical | Lipid & metabolic panel | tri, hdl, ldl, (chol excluded) |
-| Clinical | Vitals & biomarkers | Ave_SBP, Ave_DBP, hemoglobin, uic, vita |
+| Anthropometric | Body measurements | weight, height, waist, hip, anthro_group (`bmi` computed from weight/height) |
+| Biochemical | Lipid & metabolic panel | chol, tri, hdl, ldl |
+| Clinical | Vitals & biomarkers | Ave_SBP, Ave_DBP, hemoglobin, uic, vita, smoking/alcohol/activity |
 | Socioeconomic | Demographics | age, sex |
 | Dietary | Food intake | **Excluded** (adds noise; out of scope) |
 
@@ -42,43 +42,42 @@ This study developed and evaluated machine learning models for early diabetes ri
 - Loaded and merged anthropometric, biochemical, and clinical datasets on `hhnum` + `member_code`
 - Merged socioeconomic dataset to extract `age` and `sex`
 - Dropped metadata columns (regcode, provhuc, hhnum, member_code, survey codes)
-- Recoded special ENNS survey sentinel values (e.g., 999, 9999) to `NaN`
+- Recoded special ENNS survey sentinel values (e.g., `99` for `ever_smk`, `9` for `con_alcohol` and `drnk_30days`) to `NaN`
+- Dropped `drnk_30d_num` (50.6% blank + undocumented `999999` code in ~26% of rows) and `alcohol_status` (duplicate)
 
 **Stage 2 — Target Creation:**
-- Dropped rows with missing FBS (prevents imputation-induced leakage)
+- Dropped rows with missing FBS before any imputation (prevents imputation-induced target leakage)
 - Binary target: `diabetes = 1` if FBS ≥ 100 mg/dL
 
-**Stage 3 — Selective Feature Engineering:**
-Four features were computed before imputation/scaling:
+**Stage 3 — Selective Feature Engineering & Skip-Logic Recoding:**
+Four features were computed before imputation/scaling (`bmi` and `ldl_hdl_ratio` retained; `tri_hdl_ratio` and `bmi_tri_interact` dropped as redundant), while `weight`, `height`, `hip`, and `chol` were retained as user-enterable raw inputs:
 
-| Engineered Feature | Formula | Status After Correlation Filter |
-|-------------------|---------|--------------------------------|
-| `bmi` | weight ÷ (height/100)² | **Dropped** — r > 0.80 with `waist` |
-| `tri_hdl_ratio` | tri ÷ (hdl + ε) | **Dropped** — r > 0.80 with `tri` |
+| Engineered Feature | Formula | Status |
+|-------------------|---------|--------|
+| `bmi` | weight ÷ (height/100)² | **Retained** ✅ |
+| `tri_hdl_ratio` | tri ÷ (hdl + ε) | **Dropped** (redundant with `tri`) |
 | `ldl_hdl_ratio` | ldl ÷ hdl | **Retained** ✅ |
-| `bmi_tri_interact` | bmi × tri ÷ 100 | **Dropped** — r > 0.80 with `tri` |
+| `bmi_tri_interact` | bmi × tri ÷ 100 | **Dropped** (redundant with `tri` and `bmi`) |
 
-Weight and height dropped after BMI computation; `chol` explicitly dropped before correlation filter to retain the more specific `ldl`.
+ENNS skip-logic recoding assigned `con_alcohol = 0` and `drnk_30days = 0` when `alcohol = 0`, `drnk_30days = 0` when `con_alcohol = 0`, and `ever_smk = 6` for current smokers with blank `ever_smk`.
 
 **Stage 4 — Imputation:**
-- KNN imputation (k optimized via cross-validation) for continuous features
-- Mode imputation for categorical features
-- All imputers fitted on training data only
+- KNN imputation (`k = 11`, optimized via cross-validation) across the 16 continuous features
+- Explicit `-1` missing category for remaining categorical blanks (instead of mode imputation)
 
 **Stage 5 — Outlier Handling:**
 - IQR-based capping (1.5 × IQR) on continuous features
 
 **Stage 6 — Scaling:**
-- StandardScaler fitted on training data only
+- StandardScaler on continuous features
 
 **Stage 7 — Correlation Filtering:**
-- Features with pairwise r > 0.80 removed iteratively
+- Pairwise Pearson threshold `r > 0.80` with 12 protected user-enterable features (`weight`, `height`, `bmi`, `waist`, `hip`, `chol`, `ldl`, `tri`, `hdl`, `currentsmoking`, `ever_smk`, `smoke_status`) — no additional features dropped (`corr_dropped = []`)
 
-**Stage 8 — Class Balancing:**
-- SMOTE (strategy = 1.0, full balance) applied to full dataset
-- Data re-split into 70/15/15 train/val/test after SMOTE
+**Stage 8 — Class Balancing & Split:**
+- SMOTE (`sampling_strategy = 1.0`, `k_neighbors = 5`) applied to the full preprocessed dataset before the stratified 70/15/15 split (`70,585` train / `15,125` val / `15,126` test). Note: because SMOTE was applied prior to splitting, validation and test splits include synthetic records (and SMOTE interpolated categorical codes into fractional values in some rows).
 
-### 1.3 Final Feature Set (22 Features)
+### 1.3 Final Feature Set (26 Features)
 
 | # | Feature | Type | Category |
 |---|---------|------|----------|
@@ -89,21 +88,25 @@ Weight and height dropped after BMI computation; `chol` explicitly dropped befor
 | 5 | `alcohol` | Categorical | Behavioral |
 | 6 | `con_alcohol` | Categorical | Behavioral |
 | 7 | `drnk_30days` | Categorical | Behavioral |
-| 8 | `drnk_30d_num` | Continuous | Behavioral |
-| 9 | `smoke_status` | Categorical | Behavioral |
-| 10 | `binge_drink` | Categorical | Behavioral |
-| 11 | `pa_met` | Continuous | Behavioral |
+| 8 | `smoke_status` | Categorical | Behavioral |
+| 9 | `binge_drink` | Categorical | Behavioral |
+| 10 | `pa_met` | Categorical | Behavioral |
+| 11 | `chol` | Continuous | Biochemical |
 | 12 | `tri` | Continuous | Biochemical |
 | 13 | `hdl` | Continuous | Biochemical |
 | 14 | `ldl` | Continuous | Biochemical |
-| 15 | `waist` | Continuous | Anthropometric |
-| 16 | `anthro_group` | Categorical | Demographic |
-| 17 | `uic` | Continuous | Clinical |
-| 18 | `vita` | Continuous | Clinical |
-| 19 | `hemoglobin` | Continuous | Clinical |
-| 20 | `age` | Continuous | Demographic |
-| 21 | `sex` | Categorical | Demographic |
-| 22 | `ldl_hdl_ratio` | Continuous | Engineered |
+| 15 | `weight` | Continuous | Anthropometric |
+| 16 | `height` | Continuous | Anthropometric |
+| 17 | `waist` | Continuous | Anthropometric |
+| 18 | `hip` | Continuous | Anthropometric |
+| 19 | `anthro_group` | Categorical | Demographic |
+| 20 | `uic` | Continuous | Clinical |
+| 21 | `vita` | Continuous | Clinical |
+| 22 | `hemoglobin` | Continuous | Clinical |
+| 23 | `age` | Continuous | Demographic |
+| 24 | `sex` | Categorical | Demographic |
+| 25 | `bmi` | Continuous | Engineered |
+| 26 | `ldl_hdl_ratio` | Continuous | Engineered |
 
 ---
 
@@ -130,100 +133,94 @@ Weight and height dropped after BMI computation; `chol` explicitly dropped befor
 
 ## 3. Results
 
-### 3.1 Model Performance (Test Set, sorted by F2)
+### 3.1 Model Performance (Test Set, sorted by F2; n = 15,126)
 
 | Model | F2 | Recall | Precision | F1 | ROC-AUC | AUPRC | Accuracy |
 |-------|----|--------|-----------|----|---------|-------|----------|
-| **kNN (Tuned)** | **0.827** | **87.2%** | 68.7% | 76.8% | 0.817 | 0.759 | 73.7% |
-| AdaBoost (Tuned) | 0.796 | 86.6% | 60.3% | 71.1% | 0.728 | 0.684 | 64.8% |
-| Random Forest (Tuned) | 0.783 | 79.7% | 73.3% | 76.4% | 0.839 | 0.838 | 75.4% |
-| **Stacking Ensemble** | 0.768 | 76.8% | **77.1%** | **76.9%** | **0.857** | **0.870** | **77.0%** |
-| Voting Ensemble | 0.768 | 77.8% | 73.1% | 75.4% | 0.831 | 0.837 | 74.6% |
-| BO-TabNet | 0.749 | 77.4% | 66.6% | 71.6% | 0.757 | 0.727 | 69.3% |
-| LightGBM (Tuned) | 0.748 | 75.1% | 73.4% | 74.3% | 0.828 | 0.843 | 74.0% |
-| CatBoost (Tuned) | 0.747 | 74.4% | 75.7% | 75.0% | 0.841 | 0.858 | 75.3% |
-| XGBoost (Tuned) | 0.745 | 75.4% | 71.1% | 73.2% | 0.809 | 0.814 | 72.4% |
-| Naive Bayes | 0.742 | 77.6% | 63.3% | 69.7% | 0.722 | 0.692 | 66.3% |
-| *Naive Baseline* | *—* | *—* | *0.500* | *0.667* | *0.500* | *0.500* | *—* |
+| **kNN (Tuned)** | **0.830** | **87.9%** | 68.0% | **0.767** | 0.817 | 0.761 | 73.3% |
+| AdaBoost (Tuned) | 0.795 | 86.2% | 60.6% | 0.712 | 0.728 | 0.685 | 65.1% |
+| Random Forest (Tuned) | 0.788 | 80.4% | 73.1% | 0.765 | 0.843 | 0.843 | 75.4% |
+| **Stacking Ensemble** | 0.775 | 78.2% | **74.7%** | 0.764 | **0.847** | **0.852** | **75.8%** |
+| Voting Ensemble | 0.770 | 78.2% | 72.6% | 0.753 | 0.831 | 0.837 | 74.4% |
+| LightGBM (Tuned) | 0.752 | 76.0% | 72.2% | 0.741 | 0.819 | 0.832 | 73.4% |
+| XGBoost (Tuned) | 0.748 | 75.6% | 72.0% | 0.737 | 0.814 | 0.823 | 73.1% |
+| CatBoost (Tuned) | 0.748 | 75.8% | 70.8% | 0.732 | 0.809 | 0.823 | 72.3% |
+| BO-TabNet | 0.733 | 75.4% | 65.9% | 0.704 | 0.746 | 0.720 | 68.2% |
+| Naive Bayes | 0.666 | 66.8% | 65.9% | 0.663 | 0.718 | 0.696 | 66.1% |
 
 ### 3.2 Discussion of Results
 
-**kNN leads on F2 (0.827)** because it aggressively classifies borderline cases as at-risk, maximizing recall (87.2%). However, its AUPRC (0.759) is the lowest among tree-based models, indicating it achieves high recall mainly by shifting the decision threshold, not by better discrimination.
+**kNN leads on F2 (0.830)** because it aggressively classifies borderline cases as at-risk, maximizing recall (87.9%). However, its AUPRC (0.761) is lower than the tree ensembles, indicating it achieves high recall mainly by shifting decision behavior rather than stronger overall discrimination.
 
-**Stacking Ensemble is the strongest discriminator** (ROC-AUC=0.857, AUPRC=0.870). It maintains the most balanced precision/recall (77.1% / 76.8%), has the highest accuracy (77.0%), and the best calibrated probabilities. This makes it the recommended model for deployment.
+**Stacking Ensemble is the strongest discriminator** (ROC-AUC=0.847, AUPRC=0.852). It maintains balanced precision/recall (74.7% / 78.2%), has the highest accuracy (75.8%), and exhibits low raw calibration error. This makes it the deployed model in DiaScope AI.
 
-**BO-TabNet underperforms tree ensembles** (ROC-AUC=0.757, AUPRC=0.727 — the lowest and second-lowest among all models respectively). This is consistent with established literature: gradient-boosted tree ensembles consistently outperform deep learning on structured tabular medical data of this scale.
-
-**Feature engineering contributed meaningfully**: CatBoost ROC-AUC improved +4.0%, Stacking +1.5%, and LightGBM +1.9% compared to the pre-engineering baseline (chol/ldl swap run), confirming that `ldl_hdl_ratio` adds discriminative signal.
+**BO-TabNet underperforms tree ensembles** (ROC-AUC=0.746, AUPRC=0.720). This is consistent with established literature: gradient-boosted tree ensembles consistently outperform deep learning on structured tabular medical data of this scale.
 
 ---
 
 ## 4. Explainable AI (XAI) Analysis
 
-### 4.1 SHAP Feature Importance (Mean Across All Models)
+### 4.1 SHAP Feature Importance (Mean Across Evaluated Models)
 
 | Rank | Feature | Mean SHAP | Clinical Relevance |
 |------|---------|-----------|-------------------|
-| 1 | **age** | 0.330 | Strongest metabolic risk factor; risk accumulates with age |
-| 2 | **waist** | 0.214 | Central obesity — hallmark of metabolic syndrome |
-| 3 | **Ave_SBP** | 0.160 | Systolic BP — insulin resistance and hypertension co-occur |
-| 4 | **pa_met** | 0.087 | Physical activity; sedentary lifestyle elevates diabetes risk |
-| 5 | **tri** | 0.078 | Triglycerides — dyslipidemia linked to insulin resistance |
-| 6 | **drnk_30d_num** | 0.067 | Alcohol frequency — hepatic glucose metabolism |
-| 7 | **hemoglobin** | 0.055 | Anemia can mask or interact with glycemic markers |
-| 8 | **Ave_DBP** | 0.040 | Diastolic BP — complements systolic hypertension signal |
-| 9 | **sex** | 0.034 | Biological sex affects lipid distribution and fat storage |
-| 10 | **ldl_hdl_ratio** | 0.021 | Engineered feature — atherogenic dyslipidemia pattern |
+| 1 | **age** | 0.310 | Strongest metabolic risk factor; risk accumulates with age |
+| 2 | **waist** | 0.171 | Central obesity — hallmark of metabolic syndrome |
+| 3 | **Ave_SBP** | 0.145 | Systolic BP — insulin resistance and hypertension co-occur |
+| 4 | **pa_met** | 0.089 | Physical activity; sedentary lifestyle elevates diabetes risk |
+| 5 | **tri** | 0.063 | Triglycerides — dyslipidemia linked to insulin resistance |
+| 6 | **hemoglobin** | 0.037 | Hematologic marker interacting with metabolic status |
+| 7 | **binge_drink** | 0.027 | Binge drinking behavior |
+| 8 | **bmi** | 0.026 | Body Mass Index — overall adiposity |
+| 9 | **weight** | 0.025 | Body weight |
+| 10 | **alcohol** | 0.024 | Lifetime alcohol consumption |
 
 **Key Findings:**
-- **Age dominates** (SHAP=0.330) — consistent with epidemiological evidence that T2D risk rises sharply after 40
-- **Waist circumference** is the top anthropometric predictor — superior to BMI alone for metabolic syndrome
-- **Systolic blood pressure** reinforces the hypertension–diabetes comorbidity pattern
-- **`ldl_hdl_ratio`** (rank #10) confirms the clinical value of the engineered feature, retained after correlation filtering
+- **Age dominates** (mean SHAP = 0.310) — consistent with epidemiological evidence that T2D risk rises sharply with age
+- **Waist circumference** (0.171) is the top anthropometric predictor — stronger than BMI (0.026) alone for metabolic syndrome
+- **Systolic blood pressure** (0.145) reinforces the hypertension–diabetes comorbidity pattern
 - **No administrative/geographic codes** in top features — clinically valid and generalizable
 
 ### 4.2 SHAP by Model (Select Features)
 
 | Feature | BO-TabNet | XGBoost | Random Forest | LightGBM | CatBoost |
 |---------|-----------|---------|---------------|----------|----------|
-| age | 0.097 | 0.495 | 0.087 | 0.518 | 0.454 |
-| waist | 0.063 | 0.302 | 0.068 | 0.298 | 0.339 |
-| Ave_SBP | 0.036 | 0.206 | 0.047 | 0.250 | 0.262 |
-| tri | 0.021 | 0.099 | 0.025 | 0.096 | 0.151 |
-| ldl_hdl_ratio | 0.014 | 0.014 | 0.014 | 0.015 | 0.050 |
+| age | 0.107 | 0.489 | 0.082 | 0.449 | 0.426 |
+| waist | 0.058 | 0.261 | 0.046 | 0.241 | 0.250 |
+| Ave_SBP | 0.037 | 0.206 | 0.044 | 0.221 | 0.218 |
+| tri | 0.020 | 0.091 | 0.018 | 0.086 | 0.098 |
+| ldl_hdl_ratio | 0.003 | 0.009 | 0.008 | 0.014 | 0.009 |
 
-All tree models agree on top-3 features (age, waist, Ave_SBP), confirming robust and consistent explanations.
+All tree models agree on the top-3 features (`age`, `waist`, `Ave_SBP`), confirming robust and consistent explanations.
 
 ---
 
 ## 5. Probability Calibration
 
-### 5.1 Calibration Results (All Models)
+### 5.1 Calibration Results (All 10 Models, Test Set; Method Selected via 5-Fold Validation CV Log-Loss)
 
-| Model | ROC-AUC | Log-Loss (Raw) | Best Log-Loss | Method | Brier (Best) |
-|-------|---------|----------------|---------------|--------|-------------|
-| **Stacking** | **0.857** | 0.472 | **0.470** | **Isotonic** | **0.154** |
-| CatBoost | 0.841 | 0.492 | 0.482 | Isotonic | 0.162 |
-| Random Forest | 0.839 | 0.515 | 0.498 | Sigmoid | 0.164 |
-| LightGBM | 0.828 | 0.520 | 0.501 | Isotonic | 0.169 |
-| Voting | 0.831 | 0.523 | 0.504 | Isotonic | 0.168 |
-| XGBoost | 0.809 | 0.541 | 0.529 | Isotonic | 0.179 |
-| BO-TabNet | 0.757 | 0.588 | 0.585 | Sigmoid | 0.200 |
-| AdaBoost | 0.728 | 0.691 | 0.607 | Isotonic | 0.209 |
-| Naive Bayes | 0.722 | 0.979 | 0.616 | Sigmoid | 0.213 |
+| Model | ROC-AUC | Raw Log-Loss | Selected Log-Loss | Selected Method | Raw Brier | Selected Brier | Raw ECE | Selected ECE |
+|-------|---------|--------------|-------------------|-----------------|-----------|----------------|---------|--------------|
+| **Stacking** | **0.847** | **0.4879** | 0.4875 | Temperature (T=0.966) | **0.1607** | 0.1607 | 0.024 | 0.028 |
+| kNN | 0.817 | 3.6780 | **0.4848** | Isotonic | 0.1954 | **0.1553** | 0.190 | **0.007** |
+| Random Forest | 0.843 | 0.5128 | 0.4930 | Temperature (T=0.648) | 0.1688 | 0.1629 | 0.075 | 0.028 |
+| Voting | 0.831 | 0.5226 | 0.5057 | Temperature (T=0.660) | 0.1733 | 0.1685 | 0.065 | 0.027 |
+| LightGBM | 0.819 | 0.5290 | 0.5189 | Isotonic | 0.1768 | 0.1734 | 0.051 | 0.011 |
+| CatBoost | 0.809 | 0.5376 | 0.5244 | Isotonic | 0.1810 | 0.1775 | 0.052 | 0.011 |
+| XGBoost | 0.814 | 0.5350 | 0.5246 | Temperature (T=0.717) | 0.1791 | 0.1764 | 0.049 | 0.024 |
+| BO-TabNet | 0.746 | 0.5942 | 0.5942 | Temperature (T=1.006) | 0.2041 | 0.2041 | 0.013 | 0.013 |
+| AdaBoost | 0.728 | 0.6908 | 0.6073 | Isotonic | 0.2410 | 0.2096 | 0.153 | 0.010 |
+| Naive Bayes | 0.718 | 0.9507 | 0.6181 | Temperature (T=4.348) | 0.2599 | 0.2143 | 0.202 | 0.013 |
 
 ### 5.2 Key Observations
 
-- **Stacking was already well-calibrated**: log-loss improved only marginally (0.472 → 0.470), meaning raw probabilities are reliable without correction
-- **AdaBoost and Naive Bayes benefited most from calibration**: sigmoid/isotonic reduced log-loss by 12–35%
-- **Isotonic Regression** was the best calibration method for most gradient-boosted models
-- **Brier score** confirms Stacking produces the most reliable probability estimates (0.154 vs 0.213 for Naive Bayes)
+- **kNN raw probabilities are severely miscalibrated**: raw log-loss is `3.6780` (`ECE = 0.190`), and Isotonic Regression repairs it to `0.4848` (`Brier = 0.1553`, `ECE = 0.007`)
+- **Stacking was already well-calibrated**: Temperature Scaling (`T = 0.966`) was selected via validation CV log-loss (`0.4914` vs `0.4940` for isotonic), changing log-loss minimally (`0.4879 -> 0.4875`, nearly a no-op; isotonic scored `0.4856` on test, `ECE = 0.014`, while temperature ECE is `0.028` vs raw `0.024`)
+- **AdaBoost and Naive Bayes benefited substantially**: calibration reduced log-loss from `0.6908 -> 0.6073` and `0.9507 -> 0.6181`, respectively
 
-### 5.3 Clinical Impact of Calibration
+### 5.3 Clinical & Screening Interpretation
 
-When a calibrated Stacking model outputs "70% risk":
-- The patient genuinely has ~70% probability of being at-risk
-- Clinicians can tier interventions: >80% → immediate referral, 50–80% → lifestyle counseling, <50% → annual monitoring
+Because training and calibration splits were SMOTE-balanced (50% positive vs. 34.5% real-world elevated-FBS prevalence in the dataset), calibrated probabilities reflect the balanced training distribution and can exceed real-world risk. In DiaScope AI, outputs are presented with non-clinical research display bands (`Low < 0.30`, `Moderate 0.30 to < 0.50`, `High >= 0.50`) alongside the 0.5 binary threshold.
 
 ---
 
@@ -234,28 +231,28 @@ When a calibrated Stacking model outputs "70% risk":
 | Aspect | Rivera (2024) | This Study (V2) |
 |--------|---------------|-----------------|
 | **Datasets Used** | 2 (Anthropometric + Biochemical) | 4 (+ Clinical + Socioeconomic) |
-| **Feature Engineering** | None documented | Selective: `ldl_hdl_ratio` retained |
-| **SMOTE Timing** | **Before split** ⚠️ | Full-data then re-split ✅ |
+| **Feature Engineering** | None documented | Selective: `bmi` and `ldl_hdl_ratio` retained |
+| **SMOTE Timing** | Before split | Full-data then 70/15/15 split (shared limitation) |
 | **Feature Scaling** | StandardScaler | StandardScaler |
 | **Administrative Codes** | Included (provhuc, regcode) ⚠️ | Removed ✅ |
 | **Outlier Handling** | None documented | IQR capping ✅ |
-| **Calibration** | Not applied | Sigmoid, Isotonic, Temperature ✅ |
+| **Calibration** | Not applied | Sigmoid, Isotonic, Temperature (selected via val CV log-loss) ✅ |
 | **Explainability** | Limited | SHAP + LIME + Calibrated Explanations (CE) ✅ |
 | **Local Uncertainty** | Not applied | CE Venn-Abers per-instance intervals ✅ |
 | **Counterfactuals** | Not applied | CCE + Ensured CCE for all 9 CE models ✅ |
-| **Health Equity** | Not applied | Mondrian CE sex-stratified analysis ✅ |
+| **Health Equity** | Not applied | Mondrian CE sex-stratified Venn-Abers analysis ✅ |
 | **Models Tested** | ~5 | 10 |
 
 ### 6.2 Performance Comparison
 
 | Metric | Rivera (2024) | This Study (V2) — Stacking | This Study (V2) — kNN |
 |--------|---------------|---------------------------|----------------------|
-| **F2-Score** | 0.75 | 0.768 | **0.827** |
-| **Recall** | ~0.85 | 76.8% | **87.2%** |
-| **Precision** | 0.70 | **77.1%** | 68.7% |
-| **ROC-AUC** | ~0.75 | **0.857** | 0.817 |
+| **F2-Score** | 0.75 | 0.775 | **0.830** |
+| **Recall** | ~0.85 | 78.2% | **87.9%** |
+| **Precision** | 0.70 | **74.7%** | 68.0% |
+| **ROC-AUC** | ~0.75 | **0.847** | 0.817 |
 
-Our V2 pipeline **surpasses Rivera (2024) on all metrics** with no data leakage, no geographic code shortcuts, and with calibrated probability outputs.
+Our V2 pipeline **surpasses Rivera (2024) on all reported metrics** without administrative/geographic code shortcuts, while adding validation-selected probability calibration and uncertainty-aware explanations.
 
 ---
 
@@ -266,53 +263,52 @@ Our V2 pipeline **surpasses Rivera (2024) on all metrics** with no data leakage,
 1. **Multi-dataset ENNS integration with socioeconomic data**
    - Five source datasets merged with index-aligned geographic metadata
    - Socioeconomic dataset adds clinically essential `age` and `sex`
+   - ENNS skip-logic recoding and explicit `-1` missing-category encoding
 
 2. **Selective clinical feature engineering**
-   - `ldl_hdl_ratio` designed for diabetes risk scope
-   - Correlation filter (r > 0.80) validated which engineered features add non-redundant signal
+   - `bmi` and `ldl_hdl_ratio` retained alongside protected user-enterable raw inputs
+   - `tri_hdl_ratio` and `bmi_tri_interact` dropped as redundant
 
-3. **Rigorous no-leakage pipeline**
-   - All transformations fitted on training data only
-   - chol dropped explicitly to retain the more informative `ldl`
+3. **Validation-selected probability calibration**
+   - Calibration method selected per model via 5-fold validation CV log-loss (avoiding test-set selection)
+   - All 10 models calibrated including kNN (isotonic)
 
 4. **Comprehensive model evaluation**
    - 10 models from Naive Bayes to deep learning (BO-TabNet)
-   - Separate F2 and ROC-AUC winners identified for different deployment use cases
+   - Separate F2 (`kNN`) and ROC-AUC (`Stacking`) leaders identified
 
 5. **Full XAI pipeline**
-   - TreeExplainer (tree models) + KernelExplainer (TabNet)
-   - SHAP cross-model consensus on age, waist, Ave_SBP as dominant predictors
+   - TreeExplainer (tree models) + KernelExplainer (TabNet) + LIME
+   - SHAP cross-model consensus on `age`, `waist`, and `Ave_SBP` as dominant predictors
 
 6. **Hybrid Calibrated Explanations (CE) layer** *(novel addition)*
    - Factual CE: per-instance feature weights with Venn-Abers uncertainty bounds
-   - Counterfactual CE (CCE + Ensured CCE): clinically actionable "what-if" alternatives
+   - Counterfactual CE (CCE + Ensured CCE): single-feature "what-if" alternatives
    - Global CE uncertainty widths: identifies features with variable vs. stable influence across patients
-   - Mondrian CE: sex-stratified calibration quality (Group B shows ~6.3% wider prediction intervals)
+   - Mondrian CE: sex-stratified Venn-Abers calibration quality (female mean 0.85% vs. male mean 0.92%, -0.07 pts)
 
 ### 7.2 Clinical Contributions
 
-1. **High-recall screening option (kNN, 87.2%)**
-   - Catches nearly 9 out of 10 at-risk individuals
-   - Suitable for mass community screening
+1. **High-recall screening option (kNN, 87.9%)**
+   - Catches nearly 9 out of 10 at-risk individuals in test evaluation
+   - Suitable as a recall-oriented screening benchmark
 
-2. **High-discrimination deployment model (Stacking, AUC=0.857)**
-   - Balanced precision and recall (77.1% / 76.8%)
-   - Calibrated probabilities enable risk-tiered clinical decisions
+2. **High-discrimination deployment model (Stacking, AUC=0.847)**
+   - Balanced precision and recall (74.7% / 78.2%)
+   - Deployed in the DiaScope AI web application with Temperature Scaling (`T = 0.966`)
 
 3. **Interpretable top predictors**
    - Age, waist circumference, systolic BP align with WHO and ADA diabetes risk criteria
-   - `ldl_hdl_ratio` as an engineered feature adds atherogenic dyslipidemia signal
 
 4. **Generalizable across Philippine regions**
    - No administrative codes; applicable nationally
 
 5. **Per-patient uncertainty communication**
-   - CE provides each prediction with a Venn-Abers confidence interval — clinician sees not just "70% risk" but the uncertainty band around that estimate
-   - Ensured CCE gives actionable "if BMI decreases by X, your risk drops below threshold" — directly motivating lifestyle interventions
+   - CE provides each prediction with a Venn-Abers confidence interval alongside temperature-calibrated probabilities
+   - CCE + Ensured CCE present hypothetical single-feature alternatives in DiaScope AI
 
-6. **Sex-equity validation via Mondrian CE**
-   - Group B prediction intervals are ~6.3% wider (mean 0.00809 vs 0.00760) with higher variance
-   - Flags a subset of Group B patients who may require additional clinical review due to higher model uncertainty
+6. **Sex-stratified uncertainty check via Mondrian CE**
+   - Female mean prediction interval width is `0.85%` (median `0.29%`) vs. male `0.92%` (median `0.37%`) across 450 sampled instances per group (9 models × 50 instances), with no consistent direction across individual models and no significance test performed
 
 ---
 
@@ -320,30 +316,29 @@ Our V2 pipeline **surpasses Rivera (2024) on all metrics** with no data leakage,
 
 ### 8.1 Current Limitations
 
-1. **kNN precision (68.7%)**
-   - ~31% of flagged individuals are false positives
-   - Suitable as a screening tool, not a diagnostic instrument
+1. **SMOTE applied before 70/15/15 split**
+   - Validation and test splits contain synthetic records, making reported metrics optimistic and probabilities higher than the real 34.5% at-risk prevalence
+   - SMOTE interpolation produced fractional categorical codes in 0.2% to 5.6% of rows; SMOTE-NC or post-split resampling would avoid this
 
-2. **Cross-sectional Data**
-   - Cannot establish causal temporal relationships
-   - Future: longitudinal ENNS follow-up validation
+2. **High laboratory missingness & adult scope**
+   - High missingness in lab fields (~44%, `uic` 48%, `vita` 47%) imputed via KNN (`k = 11`)
+   - Model applies to adults 18+ (observed ages 18.0–102.5); pregnant women are absent from the data
 
-3. **BO-TabNet underperformance**
-   - Deep learning disadvantaged on structured tabular data at this scale (~90k rows)
-   - Future: larger dataset or domain-adapted architectures
+3. **Cross-sectional data & BO-TabNet underperformance**
+   - Cannot establish causal temporal relationships or future diabetes incidence
+   - BO-TabNet (`AUC = 0.746`) lags tree ensembles on structured tabular data at this scale
 
-4. **Dietary data excluded**
-   - Dietary features add noise; excluded for scope
-   - Future: targeted dietary feature engineering (e.g., sugar intake proxies)
+4. **Dietary data excluded & Mondrian scope**
+   - Dietary features excluded for scope
+   - Mondrian CE is a descriptive small-sample group comparison (50 instances per sex per model) with no formal significance test
 
 ### 8.2 Future Research Directions
 
-1. **Web-based Risk Calculator** — deploy Stacking Ensemble with isotonic calibration; user inputs height, weight (BMI auto-computed), lipid panel, and vitals
-2. **External Validation** — test on independent Philippine or Southeast Asian datasets
-3. **Cost-Sensitive Learning** — assign clinical misclassification costs to optimize decision threshold per patient risk tier
-4. **Threshold Optimization** — post-calibration threshold tuning to recover kNN-level recall in Stacking
-5. **CE Ethnic/Regional Stratification** — extend Mondrian CE beyond sex to age groups, regions, or socioeconomic tiers for broader health equity analysis
-6. **CE Web Interface** — expose factual CE and CCE explanations in the web-based risk calculator so patients and clinicians see uncertainty bands alongside predictions
+1. **Post-split SMOTE-NC resampling** — avoid synthetic samples in validation/test and preserve discrete categoricals
+2. **External validation** — test on independent Philippine or Southeast Asian datasets
+3. **Threshold & cost-sensitive tuning** — calibrate thresholds to real-world prevalence
+4. **Broader Mondrian stratification** — extend beyond binary sex to age groups or geographic regions
+5. **UAT completion & CSV row-level explanations** — record User Acceptance Testing outcomes for DiaScope AI and add per-row explanation inspection for CSV batch uploads
 
 ---
 
@@ -371,8 +366,7 @@ Our V2 pipeline **surpasses Rivera (2024) on all metrics** with no data leakage,
 
 **Settings:**
 - Random seed: `42`
-- Split: 70 / 15 / 15 (train / val / test)
-- All transformers fitted on training partition only
+- Split: 70 / 15 / 15 (70,585 train / 15,125 val / 15,126 test after SMOTE)
 - Results in `MAIN_MODEL_RESULTS/model_results.csv`
 - Calibration in `MAIN_CALIBRATION/calibration_comparison.csv`
 - CE outputs in `MAIN_CE_OUTPUT/` (factual/, counterfactual/, global/, mondrian/)
@@ -401,6 +395,8 @@ Aggregated mean |CE weight| across all models and instances. **Uncertainty width
 CE weight bounds, measuring how consistently the feature drives predictions across patients.
 Use SHAP for authoritative global ranking; CE uncertainty width is the novel contribution.
 
+> **Note:** `MAIN_CE_OUTPUT/global/global_ce_importance.csv` currently reports 21 features (without `drnk_30d_num` or the 5 newly restored inputs `bmi`, `weight`, `height`, `hip`, `chol`).
+
 | Rank | Feature | Global CE Importance | Uncertainty Width | Models |
 |------|---------|---------------------|-------------------|--------|
 | 1 | **age** | 0.2450 | 0.1269 | 9/9 |
@@ -412,19 +408,18 @@ Use SHAP for authoritative global ranking; CE uncertainty width is the novel con
 | 7 | pa_met | 0.0748 | 0.0683 | 8/9 |
 | 8 | binge_drink | 0.0683 | 0.0637 | 8/9 |
 | 9 | ever_smk | 0.0677 | 0.0480 | 8/9 |
-| 10 | drnk_30d_num | 0.0671 | 0.0587 | 9/9 |
-| 11 | smoke_status | 0.0660 | 0.0503 | 8/9 |
-| 12 | sex | 0.0648 | 0.0532 | 8/9 |
-| 13 | hemoglobin | 0.0644 | 0.0618 | 9/9 |
-| 14 | Ave_DBP | 0.0611 | 0.0575 | 9/9 |
-| 15 | alcohol | 0.0557 | 0.0497 | 8/9 |
-| 16 | con_alcohol | 0.0551 | 0.0471 | 8/9 |
-| 17 | drnk_30days | 0.0547 | 0.0453 | 8/9 |
-| 18 | vita | 0.0540 | 0.0529 | 9/9 |
-| 19 | uic | 0.0528 | 0.0483 | 9/9 |
-| 20 | ldl_hdl_ratio | 0.0524 | 0.0493 | 9/9 |
-| 21 | hdl | 0.0479 | 0.0450 | 9/9 |
-| 22 | ldl | 0.0451 | 0.0448 | 9/9 |
+| 10 | smoke_status | 0.0660 | 0.0503 | 8/9 |
+| 11 | sex | 0.0648 | 0.0532 | 8/9 |
+| 12 | hemoglobin | 0.0644 | 0.0618 | 9/9 |
+| 13 | Ave_DBP | 0.0611 | 0.0575 | 9/9 |
+| 14 | alcohol | 0.0557 | 0.0497 | 8/9 |
+| 15 | con_alcohol | 0.0551 | 0.0471 | 8/9 |
+| 16 | drnk_30days | 0.0547 | 0.0453 | 8/9 |
+| 17 | vita | 0.0540 | 0.0529 | 9/9 |
+| 18 | uic | 0.0528 | 0.0483 | 9/9 |
+| 19 | ldl_hdl_ratio | 0.0524 | 0.0493 | 9/9 |
+| 20 | hdl | 0.0479 | 0.0450 | 9/9 |
+| 21 | ldl | 0.0451 | 0.0448 | 9/9 |
 
 **Key finding**: Age, waist circumference, and systolic blood pressure are the most
 consistently impactful features across all 9 models — consistent with SHAP rankings.
@@ -433,50 +428,41 @@ individual patients (some are strongly driven by age, others are not).
 
 ---
 
-### 11b. Mondrian CE — Sex-Stratified Calibration Quality
+### 11b. Mondrian CE — Sex-Stratified Venn-Abers Calibration Quality
 
-Sex groups split by median of sex column (col 20, threshold = 2.0):
-- **Group A** (lower sex value, n_cal=6,979, n_test≈6,999)
-- **Group B** (higher sex value, n_cal=8,146, n_test≈8,127)
+Sex groups defined by `sex` feature (`male` = 1, `female` = 2; 50 sampled test instances per sex group × 9 models = 450 instances per group):
 
-| Sex Group | Mean Prediction Interval Width | Std | n Instances |
-|-----------|-------------------------------|-----|-------------|
-| **Group A** | 0.00760 | 0.01097 | 450 |
-| **Group B** | 0.00809 | 0.01498 | 448 |
+| Sex Group | Mean Prediction Interval Width | Median | Std | n Instances |
+|-----------|-------------------------------|--------|-----|-------------|
+| **Female** | 0.008485 (0.85%) | 0.29% | 0.017599 | 450 |
+| **Male** | 0.009154 (0.92%) | 0.37% | 0.014620 | 450 |
 
-**Interpretation**: Group B has **~6.3% wider** mean prediction intervals (0.00809 vs 0.00760),
-indicating slightly less model certainty for that sex group. The higher std for Group B
-(0.01498 vs 0.01097) also shows more variability in uncertainty — some Group B patients
-receive much wider intervals than others.
+**Interpretation**: Female intervals are slightly narrower overall (-0.07 percentage points; mean `0.85%` vs `0.92%`), though per-model directions vary (e.g., Naive Bayes and kNN are wider for females, whereas gradient-boosted trees and ensembles are slightly wider for males) and no formal significance test was run. Treat as a descriptive group-level uncertainty comparison rather than an individual fairness metric.
 
-**Clinical implication**: The difference is small in absolute terms, suggesting reasonable
-sex-equity in model calibration. However, the larger variance for Group B warrants attention
-in deployment — a subset of Group B patients may receive substantially less certain
-predictions, potentially requiring additional clinical review.
-
-> Source: `MAIN_CE_OUTPUT/mondrian/mondrian_pred_interval_summary.csv`  
+> Source: `MAIN_CE_OUTPUT/mondrian/mondrian_ce_sex.csv` & `MAIN_CE_OUTPUT/mondrian/mondrian_pred_interval_summary.csv`  
 > Chart: `MAIN_CE_OUTPUT/mondrian/mondrian_feature_uncertainty_by_sex.png`
 
 ---
 
 ## 12. Final Recommendation
 
-**Deploy Stacking Ensemble with Isotonic Calibration** (`stacking_isotonic.joblib`):
+**Deploy Stacking Ensemble with Temperature Scaling (T = 0.966)** (`stacking_calib.joblib` — implemented in DiaScope AI):
 
 | Criterion | Value |
 |-----------|-------|
-| F2-Score | 0.768 |
-| Recall | 76.8% |
-| Precision | 77.1% |
-| ROC-AUC | **0.857** |
-| AUPRC | **0.870** |
-| Log-Loss (calibrated) | **0.470** |
-| Brier Score | **0.154** |
+| F2-Score | 0.775 |
+| Recall | 78.2% |
+| Precision | 74.7% |
+| ROC-AUC | **0.847** |
+| AUPRC | **0.852** |
+| Log-Loss (calibrated) | **0.4875** |
+| Brier Score | **0.1607** |
+| ECE | **0.028** |
 
-When higher recall is prioritized (mass screening context), augment with kNN (Tuned) as a pre-filter (F2=0.827, Recall=87.2%) before confirmatory Stacking scoring.
+When higher recall is prioritized in community screening benchmarks, kNN (Tuned) provides F2 = 0.830 and Recall = 87.9% (with Isotonic calibration repairing its raw log-loss from 3.6780 to 0.4848).
 
 ---
 
-**Document Version**: 3.0  
-**Last Updated**: September 10, 2026  
-**Pipeline**: V2 Hybrid — 2018–2021 ENNS | Selective Feature Engineering | 10 Models | SHAP + LIME | 3-Method Calibration | Calibrated Explanations (CE) with Venn-Abers | Mondrian Sex-Stratified Analysis
+**Document Version**: 4.0  
+**Last Updated**: November 26, 2026  
+**Pipeline**: V2 Hybrid (2026-11-19 Rerun) — 2018–2021 ENNS | 26 Features | 10 Models | SHAP + LIME | Validation-Selected Calibration | Calibrated Explanations (CE) | DiaScope AI Web Application

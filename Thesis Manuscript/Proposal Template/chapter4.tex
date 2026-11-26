@@ -136,7 +136,7 @@ Several ENNS questionnaire items are asked only when an earlier answer applies, 
 
 \subsubsection{Missing-Value Imputation}
 
-Missing values in continuous features were imputed using K-Nearest Neighbors (KNN) imputation with the number of neighbors $k$ optimized through cross-validation. Remaining blanks in categorical features that were not explained by skip logic were assigned an explicit missing category coded as $-1$ instead of the mode, so that no answer was invented. The resulting imputed values were used in subsequent data preparation.
+Missing values across the 16 continuous features were imputed using K-Nearest Neighbors (KNN) imputation with $k = 11$ (optimized through cross-validation). Remaining blanks in categorical features that were not explained by skip logic were assigned an explicit missing category coded as $-1$ instead of the mode, so that no answer was invented. The resulting imputed values were used in subsequent data preparation.
 
 \subsubsection{Outlier Handling}
 
@@ -313,50 +313,50 @@ All stochastic operations used \texttt{random\_state = 42}. Trained model artifa
 
 \subsection{System Design}
 
-The trained models, explanation methods, and calibration procedures described in the preceding sections will be delivered through a proposed web-based diabetes risk assessment system. The diagrams in this section describe the intended interactions between the user and the system. They do not describe an implemented application. The machine learning procedures themselves are documented in Sections~4.3 to 4.8 and are not repeated here.
+The trained models, explanation methods, and calibration procedures described in the preceding sections are delivered through the implemented DiaScope AI web-based diabetes risk assessment system. The diagrams in this section illustrate the high-level interactions between the user and the system, while detailed implemented behavior and testing results are presented in the Results section. The machine learning procedures themselves are documented in Sections~4.3 to 4.8 and are not repeated here.
 
 \subsubsection{System Context Diagram}
 
-The proposed web application will allow users to enter relevant health information and receive an elevated-FBS risk assessment. The system will process the submitted information to generate a predicted risk classification, calibrated probability, and corresponding explanations using SHAP, LIME, and Calibrated Explanations (CE). The interaction between the user and the proposed application is illustrated in Figure below.
+The web application allows users to enter relevant health information and receive a diabetes risk assessment. The system processes the submitted information to generate a predicted risk classification, calibrated probability, and corresponding explanations using SHAP, LIME, and Calibrated Explanations (CE). The interaction between the user and the application is illustrated in Figure~\ref{fig:system_context}.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.85\textwidth]{Diagrams/System_Context_Diagram.png}
-    \caption{Proposed system context diagram of the web-based diabetes risk assessment application.}
+    \caption{System context diagram of the web-based diabetes risk assessment application.}
     \label{fig:system_context}
 \end{figure}
 
 \subsubsection{Use-Case Diagram}
 
-The use-case diagram illustrates the proposed interactions between users and the diabetes risk assessment system. Users will be able to enter health information or upload a CSV file, request a risk assessment, and view the resulting risk classification and calibrated probability. The assessment process will include input validation and prediction generation, while SHAP, LIME, Calibrated Explanations, and counterfactual scenarios will provide additional interpretation of the results. Figure below presents the system's functional requirements and their relationships.
+The use-case diagram illustrates the interactions between users and the diabetes risk assessment system. Users can enter health information or upload a CSV file, request a risk assessment, and view the resulting risk classification and calibrated probability. The assessment process includes input validation and prediction generation, while SHAP, LIME, Calibrated Explanations, and counterfactual scenarios provide additional interpretation of the results. Figure~\ref{fig:system_usecase} presents the system's functional requirements and their relationships.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{Diagrams/diabetes_use_case_diagram.pdf}
-    \caption{Proposed use-case diagram of the web-based diabetes risk assessment application. Authors' illustration.}
+    \caption{Use-case diagram of the web-based diabetes risk assessment application. Authors' illustration.}
     \label{fig:system_usecase}
 \end{figure}
 
 \subsubsection{Activity Diagram}
 
-The activity diagram illustrates the proposed workflow of the web-based diabetes risk assessment system. Users will enter their health information manually or upload a CSV file for validation and processing. Once validated, the system will apply the saved preprocessing transformations, generate a risk prediction, and perform probability calibration. The application will then display the predicted risk classification, calibrated probability, and corresponding SHAP, LIME, and Calibrated Explanations (CE) outputs. Users may also explore counterfactual scenarios to examine how hypothetical changes in selected features affect the model's predictions.
+The activity diagram illustrates the workflow of the web-based diabetes risk assessment system, as shown in Figure~\ref{fig:system_activity}. Users enter their health information manually or upload a CSV file for validation and processing. Once validated, the system applies the saved preprocessing transformations, generates a risk prediction, and performs probability calibration. The application then displays the predicted risk classification, calibrated probability, and corresponding SHAP, LIME, and Calibrated Explanations (CE) outputs. Users may also explore counterfactual scenarios to examine how hypothetical changes in selected features affect the model's predictions.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{Diagrams/Activity_Diagram.png}
-    \caption{Proposed activity diagram for the diabetes risk assessment process. Authors' illustration.}
+    \caption{Activity diagram for the diabetes risk assessment process. Authors' illustration.}
     \label{fig:system_activity}
 \end{figure}
 
 \subsection{Technical Architecture}
 
-This section presents the proposed software architecture and technical requirements of the web-based diabetes risk assessment system. It describes the integration of trained machine learning models, probability calibration, and explainability methods into the proposed application.
+This section presents the software architecture and technical requirements of the web-based diabetes risk assessment system. It describes the integration of trained machine learning models, probability calibration, and explainability methods into the application.
 
-\subsubsection{Proposed System Architecture}
+\subsubsection{System Architecture}
 
-The proposed application will follow a three-layer architecture consisting of the presentation, application, and model layers. The presentation layer will provide the interface for entering health information and viewing risk assessments. The application layer will handle input validation, model inference, probability calibration, and explanation generation. The model layer will contain the saved preprocessing components, trained classifiers, and calibration artifacts.
+The application follows a three-layer architecture consisting of the presentation, application, and model layers. The presentation layer is implemented as a Next.js (App Router, TypeScript, Tailwind CSS) web interface for entering health information and viewing risk assessments, proxying \texttt{/api/*} requests to the back end. The application layer is implemented using FastAPI (Python) to handle Pydantic input validation, saved preprocessing replay, live model inference using the Stacking Ensemble, post-hoc probability calibration via Temperature Scaling, and on-request explanation generation (SHAP, LIME, Calibrated Explanations, and counterfactuals). The service is public, login-free, and stateless, storing no user records or database state.
 
-The system will integrate SHAP and LIME for model explanations and Calibrated Explanations (CE) for uncertainty-aware predictions and counterfactual analysis. The specific web development framework will be determined during application implementation.
+The model and artifact layer contains the saved preprocessing components, trained classifiers, calibration artifacts, and saved research outputs loaded through a verified manifest.
 
 \subsubsection{Development and Model-Training Environment}
 
@@ -381,10 +381,10 @@ The machine learning pipeline was developed using Python and supporting librarie
 \end{tabular}
 \end{table}
 
-The proposed web application will reuse the trained models and preprocessing components. Its hardware requirements will be determined during system development and testing.
+The web application reuses the serialized models and preprocessing components from the V2 pipeline without retraining at request time, running on standard desktop or server hardware.
 
 \subsubsection{Web Application Requirements}
 
-The proposed application will be accessible through a modern web browser on a computer or mobile device. Users will be able to submit health information and view the corresponding risk assessment without installing the machine learning software locally. Internet connectivity will be required if the application is hosted remotely.
+The application is accessible through a modern web browser on a computer or mobile device without requiring local machine learning software installation. It operates as a public, stateless web service with no user login or stored user records, and requires internet connectivity when hosted remotely.
 
-The application will serve as an exploratory decision-support tool and will not replace professional medical diagnosis.
+The application serves as an exploratory decision-support tool and does not replace professional medical diagnosis.
