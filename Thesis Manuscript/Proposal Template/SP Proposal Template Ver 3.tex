@@ -52,7 +52,7 @@ The proposed development of DiaScope AI is organized into five phases over a 26-
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{Diagrams/Gantt_Chart.png}
-    \caption{Proposed development schedule for the diabetes risk assessment system. Authors' illustration.}
+    \caption{Proposed development schedule for the diabetes risk assessment system.}
     \label{fig:project_gantt}
 \end{figure}
 
@@ -67,50 +67,73 @@ The landing page presents the DiaScope AI title, a brief overview of the diabete
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Home_1.png"}
-    \caption{Implemented DiaScope AI landing page. Authors' screenshot.}
+    \caption{Implemented DiaScope AI landing page.}
     \label{fig:ui_home}
 \end{figure}
 
 \subsubsection{Health Information Input Interface}
 
-The input interface follows the 26-predictor schema in Table~\ref{tab:final_features}. Fields are organized into five sections: demographic information, anthropometric information, clinical measurements, biochemical measurements, and behavioral and lifestyle information, as shown in Figures~\ref{fig:ui_forms_1} and~\ref{fig:ui_forms_2}. Each quantitative field displays its unit, tooltips assist users in selecting appropriate responses, ENNS skip-logic dependencies are handled dynamically, and optional laboratory fields (\texttt{uic} and \texttt{vita}) note that blank entries are imputed using the saved KNN imputer. The interface also provides a CSV upload tab alongside manual entry. Derived predictors (\texttt{bmi}, \texttt{ldl\_hdl\_ratio}, \texttt{smoke\_status}, and \texttt{anthro\_group}) are computed automatically by the system rather than entered directly. Fasting blood sugar is not requested because it defines the target label, and dietary fields are excluded because dietary predictors were excluded from the final model.
+The input interface follows the 26-predictor schema in Table~\ref{tab:final_features}. Fields are organized into five sections: demographic information, anthropometric information, clinical measurements, biochemical measurements, and behavioral and lifestyle information, as shown in Figures~\ref{fig:ui_forms_1} and~\ref{fig:ui_forms_2}. Each quantitative field displays its unit and example placeholder, tooltips assist users in selecting appropriate responses, ENNS skip-logic dependencies are handled dynamically, and optional laboratory fields (\texttt{uic} and \texttt{vita}) note that blank entries are imputed using the saved KNN imputer. A collapsible reference-range cheat sheet (covering BMI, waist and waist-hip ratio, blood pressure, lipids, hemoglobin, urine iodine, and vitamin A) is also available on the page for user orientation only. Derived predictors (\texttt{bmi}, \texttt{ldl\_hdl\_ratio}, \texttt{smoke\_status}, and \texttt{anthro\_group}) are computed automatically by the system rather than entered directly. Fasting blood sugar is not requested because it defines the target label, and dietary fields are excluded because dietary predictors were excluded from the final model.
+
+Alongside manual entry, the interface provides a CSV upload tab featuring a downloadable CSV template, an on-page and downloadable ENNS-style data dictionary (listing units, codes, required or conditional rules, and original ENNS variable names), an upload preview, support for up to 1,000 rows or 2 MB, row-level validation errors, a sortable and filterable results table, and downloadable results. Selecting any row in the CSV results table opens a side drawer with Previous and Next navigation that displays the full single-record assessment and explanations for valid rows, or the validation and rejection reasons for invalid rows.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Forms_1.png"}
-    \caption{Health information input form showing demographic, anthropometric, and clinical fields. Authors' screenshot.}
+    \caption{Health information input form showing demographic, anthropometric, and clinical fields.}
     \label{fig:ui_forms_1}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Forms_2.png"}
-    \caption{Health information input form showing biochemical and behavioral/lifestyle fields. Authors' screenshot.}
+    \caption{Health information input form showing biochemical and behavioral/lifestyle fields.}
     \label{fig:ui_forms_2}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/CheatSheet.png"}
+    \caption{Collapsible reference-range cheat sheet for user orientation during assessment input.}
+    \label{fig:ui_cheat_sheet}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/CSV_Upload_Dictionary.png"}
+    \caption{CSV batch upload interface, ENNS-style data dictionary, and sortable/filterable results table.}
+    \label{fig:ui_csv_upload}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/CSV_Row_Drawer.png"}
+    \caption{CSV row detail side drawer showing full single-record results and explanations (or rejection reasons) with Previous and Next navigation.}
+    \label{fig:ui_csv_drawer}
 \end{figure}
 
 \subsubsection{Risk Assessment and Explanation Dashboard}
 
-The results dashboard presents the diabetes risk assessment and its accompanying explanations across five views. The summary panel (Figure~\ref{fig:ui_results_summary}) displays the calibrated probability, the binary classification at the 0.5 threshold, a non-clinical research display band, and a step-by-step breakdown of how inputs were prepared, scored by the Stacking Ensemble, and calibrated via Temperature Scaling. The SHAP and LIME panels (Figures~\ref{fig:ui_results_shap} and~\ref{fig:ui_results_lime}) provide local feature-contribution explanations with toggles between interactive charts and downloadable research figures.
+The results dashboard presents the diabetes risk assessment and its accompanying explanations across five views, and this same full result and explanation layout is also accessible per record from the CSV batch results side drawer. The summary panel (Figure~\ref{fig:ui_results_summary}) displays the calibrated probability, the binary classification at the 0.5 threshold, a non-clinical research display band, and a step-by-step breakdown of how inputs were prepared, scored by the Stacking Ensemble, and calibrated via Temperature Scaling. The SHAP and LIME panels (Figures~\ref{fig:ui_results_shap} and~\ref{fig:ui_results_lime}) provide local feature-contribution explanations with toggles between interactive charts and downloadable research figures.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_1.png"}
-    \caption{Assessment result summary and step-by-step calculation breakdown. Authors' screenshot.}
+    \caption{Assessment result summary and step-by-step calculation breakdown.}
     \label{fig:ui_results_summary}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_2.png"}
-    \caption{Local SHAP explanation panel showing feature contributions relative to the average training record. Authors' screenshot.}
+    \caption{Local SHAP explanation panel showing feature contributions relative to the average training record.}
     \label{fig:ui_results_shap}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_3.png"}
-    \caption{Local LIME explanation panel showing local surrogate conditions and fit quality. Authors' screenshot.}
+    \caption{Local LIME explanation panel showing local surrogate conditions and fit quality.}
     \label{fig:ui_results_lime}
 \end{figure}
 
@@ -119,21 +142,21 @@ The Calibrated Explanations (CE) panel (Figure~\ref{fig:ui_results_ce}) displays
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_4.png"}
-    \caption{Calibrated Explanations (CE) uncertainty panel showing the Venn-Abers prediction interval and feature-weight ranges. Authors' screenshot.}
+    \caption{Calibrated Explanations (CE) uncertainty panel showing the Venn-Abers prediction interval and feature-weight ranges.}
     \label{fig:ui_results_ce}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_5.png"}
-    \caption{Counterfactual what-if scenarios (CCE) with classification-change and ensured indicators. Authors' screenshot.}
+    \caption{Counterfactual what-if scenarios (CCE) with classification-change and ensured indicators.}
     \label{fig:ui_results_cce}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Results_6.png"}
-    \caption{Probability calibration reliability diagram and technical provenance panel on the results page. Authors' screenshot.}
+    \caption{Probability calibration reliability diagram and technical provenance panel on the results page.}
     \label{fig:ui_results_calib}
 \end{figure}
 
@@ -144,14 +167,14 @@ Two additional pages expose saved experimental evaluations from the pipeline. Th
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Calibration_1.png"}
-    \caption{Probability calibration reference page comparing calibration methods across all ten models. Authors' screenshot.}
+    \caption{Probability calibration reference page comparing calibration methods across all ten models.}
     \label{fig:ui_calibration_page}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\textwidth]{"Diagrams/Web App/Mondrian_1.png"}
-    \caption{Mondrian CE reference page displaying sex-stratified Venn-Abers interval widths. Authors' screenshot.}
+    \caption{Mondrian CE reference page displaying sex-stratified Venn-Abers interval widths.}
     \label{fig:ui_mondrian_page}
 \end{figure}
 
